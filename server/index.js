@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { registerGiftImport, readQuizMetadata } from "./gift-import.js";
+import { resolveFlashcardDifficulty } from "../shared/flashcard-difficulty.js";
 import dotenv from "dotenv";
 import { getMaterials, saveMaterials } from "./tutor-materials.js";
 import { answerTutor, validActivity } from "./tutor.js";
@@ -326,7 +327,7 @@ function toFlashcardPayload(rawNote) {
     courseId: getCanonicalCourseId(rawNote.courseId),
     question: rawNote.title || "",
     answer: typeof parsedContent.answer === "string" ? parsedContent.answer : "",
-    difficulty: normalizeFlashcardDifficulty(parsedContent.difficulty),
+    difficulty: resolveFlashcardDifficulty(parsedContent.difficulty, rawNote.title || ""),
     justification: typeof parsedContent.justification === "string" ? parsedContent.justification : "",
     commonMistakes: normalizeFlashcardCommonMistakes(parsedContent.commonMistakes),
     ...(parsedContent.questionType === "qcm" ? { questionType: "qcm" } : {}),

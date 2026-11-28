@@ -1,3 +1,5 @@
+import { resolveFlashcardDifficulty } from './flashcard-difficulty.js';
+
 // Shared by the import preview and the server: no execution of imported markup.
 export const GIFT_MAX_QUESTIONS = 200;
 export const GIFT_MAX_BYTES = 1_000_000;
@@ -94,7 +96,7 @@ function parseQuestion(header, body, suffix) {
     commonMistakes: choices.filter((choice) => !choice.correct).map(({ answer, explanation }) => ({
       answer, explanation: explanation || 'Aucune explication fournie pour ce choix.',
     })),
-    questionType: 'qcm', generalFeedback, difficulty: 3,
+    questionType: 'qcm', generalFeedback, difficulty: resolveFlashcardDifficulty(undefined, question),
   };
 }
 

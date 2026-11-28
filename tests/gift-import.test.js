@@ -32,17 +32,22 @@ async function setup(t, supabase = false) {
 
 for (const supabase of [false, true]) test(`batch import persists feedback and retries without duplicates (${supabase ? 'Supabase' : 'local'})`, async (t) => {
   const fixture = await setup(t, supabase);
-  const body = { courseId: 'course-1', text: text + '\n\n' + text.replace('Q1', 'Q2'), importId: 'test-import-12345678' };
+  const easy = text.replace('Une question ?', '🟢 Facile (1) · Une question ?');
+  const hard = text.replace('Q1', 'Q2').replace('Une question ?', '🔴 Difficile (5) · Une question ?');
+  const body = { courseId: 'course-1', text: easy + '\n\n' + hard, importId: 'test-import-12345678' };
   const first = await fixture.request(body);
   assert.equal(first.status, 201);
   const result = await first.json();
   assert.equal(result.flashcards.length, 2);
+  assert.deepEqual(result.flashcards.map((card) => card.difficulty), [1, 5]);
   assert.equal(result.flashcards[0].questionType, 'qcm');
   assert.equal(result.flashcards[0].commonMistakes[0].explanation, 'Explication incorrecte.');
   const retry = await fixture.request(body);
   assert.equal(retry.status, 201);
   assert.deepEqual((await retry.json()).flashcards.map((card) => card.id), result.flashcards.map((card) => card.id));
   assert.equal(supabase ? fixture.database.size : fixture.store.notes.length, 2);
+  const saved = supabase ? [...fixture.database.values()] : fixture.store.notes;
+  assert.deepEqual(saved.map((entry) => JSON.parse(entry.content).difficulty), [1, 5]);
 });
 
 test('student and malformed imports cannot write anything, including partially valid files', async (t) => {

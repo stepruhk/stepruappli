@@ -69,3 +69,12 @@ test('does not silently swallow an incomplete question or two questions on one l
   assert.ok(parseGift('Question sans réponses\n\n' + valid).errors.length);
   assert.ok(parseGift('Q {=A ~B} Q2 {=C ~D}').errors.length);
 });
+
+test('imports the labelled difficulty from the question, including Moodle HTML', () => {
+  for (const [prefix, level] of [['🟢 Facile (1)', 1], ['Moyen (3)', 3], ['Difficile (5)', 5]]) {
+    const result = parseGift(`::Q1::[html]<p>${prefix} · Une question ?</p>{=Oui#Bien~Non#Non}`);
+    assert.deepEqual(result.errors, []);
+    assert.equal(result.questions[0].difficulty, level);
+  }
+  assert.equal(parseGift(valid).questions[0].difficulty, 3);
+});

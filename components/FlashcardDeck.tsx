@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Flashcard } from '../types.ts';
 import QcmQuestion from './QcmQuestion.tsx';
+import { resolveFlashcardDifficulty } from '../shared/flashcard-difficulty.js';
 
 interface FlashcardDeckProps {
   cards: Flashcard[];
@@ -15,7 +16,7 @@ const FlashcardDeck: React.FC<FlashcardDeckProps> = ({ cards, onClose, preventCo
   const modalRef = useRef<HTMLDivElement | null>(null);
 
   const currentCard = cards[currentIndex];
-  const difficultyLevel = Math.max(1, Math.min(5, Math.round(Number(currentCard?.difficulty ?? 3))));
+  const difficultyLevel = resolveFlashcardDifficulty(currentCard?.difficulty, currentCard?.question);
   const difficultyPercentage = ((difficultyLevel - 1) / 4) * 100;
   const protectedInteractionProps = preventCopy
     ? {

@@ -47,6 +47,7 @@ import {
 import TutorPreview from './components/TutorPreview.tsx';
 import FlashcardDeck from './components/FlashcardDeck.tsx';
 import GiftImporter from './components/GiftImporter.tsx';
+import { resolveFlashcardDifficulty } from './shared/flashcard-difficulty.js';
 
 type MenuSection = 'ACCUEIL' | 'COURS' | 'ANNONCES' | 'MEMO' | 'BALADO' | 'BLOG' | 'ASSISTANT' | 'TUTEUR' | 'RECRUTEMENT' | 'MAITRISE' | 'CONTACT';
 type PodcastEpisode = {
@@ -261,8 +262,8 @@ const normalizeFlashcardDifficulty = (value?: number | string) => {
   return Math.max(1, Math.min(5, Math.round(parsed)));
 };
 
-const getFlashcardDifficultyLineStyle = (difficulty?: number | string) => {
-  const level = normalizeFlashcardDifficulty(difficulty);
+const getFlashcardDifficultyLineStyle = (card: Flashcard) => {
+  const level = resolveFlashcardDifficulty(card.difficulty, card.question);
   const percentage = ((level - 1) / 4) * 100;
   return {
     level,
@@ -2252,7 +2253,7 @@ const App: React.FC = () => {
           answer: item.answer,
           justification: item.justification || undefined,
           commonMistakes: item.commonMistakes || [],
-          difficulty: item.difficulty,
+          difficulty: resolveFlashcardDifficulty(item.difficulty, item.question),
           questionType: item.questionType,
           generalFeedback: item.generalFeedback,
         });
@@ -2498,7 +2499,7 @@ const App: React.FC = () => {
     setEditingFlashcardId(card.id);
     setEditFlashcardQuestion(card.question);
     setEditFlashcardAnswer(card.answer);
-    setEditFlashcardDifficulty(String(normalizeFlashcardDifficulty(card.difficulty)));
+    setEditFlashcardDifficulty(String(resolveFlashcardDifficulty(card.difficulty, card.question)));
     setEditFlashcardJustification(card.justification || '');
     setEditFlashcardCommonMistakes(ensureCommonMistakeDraftRows(card.commonMistakes || []));
   };
@@ -5874,7 +5875,7 @@ const App: React.FC = () => {
                         </div>
                       )}
                       {canEditResources ? courseFlashcards.map((card) => {
-                        const difficultyMeta = getFlashcardDifficultyLineStyle(card.difficulty);
+                        const difficultyMeta = getFlashcardDifficultyLineStyle(card);
                         return (
                         <article key={card.id} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
                           <div className="mb-5">
@@ -6094,7 +6095,7 @@ const App: React.FC = () => {
                           {!!courseFlashcards.length && (
                             <div className="mb-4 space-y-3">
                               {courseFlashcards.map((card) => {
-                                const difficultyMeta = getFlashcardDifficultyLineStyle(card.difficulty);
+                                const difficultyMeta = getFlashcardDifficultyLineStyle(card);
                                 return (
                                   <div key={card.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                                     <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-500">
