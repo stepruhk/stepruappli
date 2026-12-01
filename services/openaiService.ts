@@ -74,6 +74,8 @@ export type RecruitmentOffer = {
   hourlySalary?: string;
   companyLogoUrl?: string;
   companyWebsiteUrl?: string;
+  pdfUrl?: string;
+  pdfName?: string;
   description: string;
   applyBy: string;
   applyUrl: string;
@@ -484,6 +486,8 @@ export async function createRecruitmentOffer(payload: {
   hourlySalary?: string;
   companyLogoUrl?: string;
   companyWebsiteUrl?: string;
+  pdfUrl?: string;
+  pdfName?: string;
   description: string;
   applyBy: string;
   applyUrl: string;
@@ -504,6 +508,8 @@ export async function updateRecruitmentOffer(
     hourlySalary?: string;
     companyLogoUrl?: string;
     companyWebsiteUrl?: string;
+    pdfUrl?: string;
+    pdfName?: string;
     description: string;
     applyBy: string;
     applyUrl: string;

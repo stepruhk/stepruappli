@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { registerGiftImport, readQuizMetadata } from "./gift-import.js";
 import { resolveFlashcardDifficulty } from "../shared/flashcard-difficulty.js";
+import { getRecruitmentPdfError } from "../shared/recruitment-pdf.js";
 import dotenv from "dotenv";
 import { getMaterials, saveMaterials } from "./tutor-materials.js";
 import { answerTutor, validActivity } from "./tutor.js";
@@ -48,6 +49,7 @@ const GENERAL_COURSE_ID = "general";
 const ANNOUNCEMENTS_COURSE_ID = "announcements";
 const RECRUITMENT_COURSE_ID = "__recruitment__";
 const RECRUITMENT_EXPERIENCE_OPTIONS = [
+  "Étudiant(e)s de 1ère année de baccalauréat en communication",
   "Étudiant(e)s de 2e année de baccalauréat en communication",
   "Étudiant(e)s de 3e année de baccalauréat en communication",
   "Nouveaux diplômé(e)s, moins de 1 an d'expérience en communication",
@@ -702,6 +704,8 @@ function parseRecruitmentOffer(rawNote) {
     hourlySalary: typeof payload?.hourlySalary === "string" ? payload.hourlySalary : "",
     companyLogoUrl: typeof payload?.companyLogoUrl === "string" ? payload.companyLogoUrl : "",
     companyWebsiteUrl: typeof payload?.companyWebsiteUrl === "string" ? payload.companyWebsiteUrl : "",
+    pdfUrl: typeof payload?.pdfUrl === "string" ? payload.pdfUrl : "",
+    pdfName: typeof payload?.pdfName === "string" ? payload.pdfName : "",
     description: typeof payload?.description === "string" ? payload.description : "",
     applyBy: typeof payload?.applyBy === "string" ? payload.applyBy : "",
     applyUrl: typeof payload?.applyUrl === "string" ? payload.applyUrl : "",
@@ -1965,6 +1969,11 @@ app.post("/api/recruitment", async (req, res) => {
     const applyBy = readRequiredTextField(req.body, "applyBy", 32);
     const applyUrl = readRequiredTextField(req.body, "applyUrl", MAX_URL_LENGTH);
 
+    const pdfUrl = readOptionalTextField(req.body, "pdfUrl", MAX_URL_LENGTH);
+    const pdfName = pdfUrl ? readOptionalTextField(req.body, "pdfName", 255) || "offre.pdf" : "";
+    const pdfError = getRecruitmentPdfError(pdfUrl);
+    if (pdfError) throw new ApiError(400, "INVALID_INPUT", pdfError);
+
     if (companyWebsiteUrl && !isValidHttpUrl(companyWebsiteUrl)) {
       throw new ApiError(400, "INVALID_INPUT", "Le lien du site web de l'entreprise doit être un lien http(s) valide.");
     }
@@ -1988,6 +1997,8 @@ app.post("/api/recruitment", async (req, res) => {
       hourlySalary,
       companyLogoUrl,
       companyWebsiteUrl,
+      pdfUrl,
+      pdfName,
       description,
       applyBy,
       applyUrl,
@@ -2059,6 +2070,11 @@ app.put("/api/recruitment/:id", async (req, res) => {
     const applyBy = readRequiredTextField(req.body, "applyBy", 32);
     const applyUrl = readRequiredTextField(req.body, "applyUrl", MAX_URL_LENGTH);
 
+    const pdfUrl = readOptionalTextField(req.body, "pdfUrl", MAX_URL_LENGTH);
+    const pdfName = pdfUrl ? readOptionalTextField(req.body, "pdfName", 255) || "offre.pdf" : "";
+    const pdfError = getRecruitmentPdfError(pdfUrl);
+    if (pdfError) throw new ApiError(400, "INVALID_INPUT", pdfError);
+
     if (companyWebsiteUrl && !isValidHttpUrl(companyWebsiteUrl)) {
       throw new ApiError(400, "INVALID_INPUT", "Le lien du site web de l'entreprise doit être un lien http(s) valide.");
     }
@@ -2080,6 +2096,8 @@ app.put("/api/recruitment/:id", async (req, res) => {
       hourlySalary,
       companyLogoUrl,
       companyWebsiteUrl,
+      pdfUrl,
+      pdfName,
       description,
       applyBy,
       applyUrl,

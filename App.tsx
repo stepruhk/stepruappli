@@ -48,6 +48,7 @@ import TutorPreview from './components/TutorPreview.tsx';
 import FlashcardDeck from './components/FlashcardDeck.tsx';
 import GiftImporter from './components/GiftImporter.tsx';
 import { resolveFlashcardDifficulty } from './shared/flashcard-difficulty.js';
+import { getRecruitmentPdfError, RECRUITMENT_PDF_MAX_BYTES } from './shared/recruitment-pdf.js';
 
 type MenuSection = 'ACCUEIL' | 'COURS' | 'ANNONCES' | 'MEMO' | 'BALADO' | 'BLOG' | 'ASSISTANT' | 'TUTEUR' | 'RECRUTEMENT' | 'MAITRISE' | 'CONTACT';
 type PodcastEpisode = {
@@ -137,6 +138,7 @@ const RECRUITMENT_EMPLOYMENT_OPTIONS: { value: RecruitmentEmploymentType; label:
   { value: 'EMPLOI_ETE', label: "Emploi d'été" },
 ];
 const RECRUITMENT_EXPERIENCE_OPTIONS = [
+  "Étudiant(e)s de 1ère année de baccalauréat en communication",
   "Étudiant(e)s de 2e année de baccalauréat en communication",
   "Étudiant(e)s de 3e année de baccalauréat en communication",
   "Nouveaux diplômé(e)s, moins de 1 an d'expérience en communication",
@@ -480,6 +482,10 @@ const App: React.FC = () => {
   const [recruitmentDescription, setRecruitmentDescription] = useState('');
   const [recruitmentApplyBy, setRecruitmentApplyBy] = useState('');
   const [recruitmentApplyUrl, setRecruitmentApplyUrl] = useState('');
+  const [recruitmentPdf, setRecruitmentPdf] = useState({ url: '', name: '' });
+  const [editRecruitmentPdf, setEditRecruitmentPdf] = useState({ url: '', name: '' });
+  const [recruitmentPdfReading, setRecruitmentPdfReading] = useState(false);
+  const [recruitmentPdfErrors, setRecruitmentPdfErrors] = useState({ create: '', edit: '' });
   const [editingRecruitmentId, setEditingRecruitmentId] = useState<string | null>(null);
   const [editRecruitmentTitle, setEditRecruitmentTitle] = useState('');
   const [editRecruitmentOpportunityType, setEditRecruitmentOpportunityType] = useState<RecruitmentOpportunityType>('STAGE_REMUNERE');
@@ -2031,6 +2037,80 @@ const App: React.FC = () => {
     setEditRecruitmentCandidateExperienceLevels((current) => updater(current));
   };
 
+  const handleRecruitmentPdfUpload = async (event: React.ChangeEvent<HTMLInputElement>, mode: 'create' | 'edit') => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setRecruitmentPdfReading(true);
+    setRecruitmentPdfErrors((current) => ({ ...current, [mode]: '' }));
+    try {
+      if (file.size > RECRUITMENT_PDF_MAX_BYTES) throw new Error('Le PDF doit faire au maximum 8 Mo.');
+      if (await file.slice(0, 5).text() !== '%PDF-') throw new Error('Choisissez un document PDF valide.');
+      const url = await fileToDataUrl(new File([file], file.name, { type: 'application/pdf' }));
+      const error = getRecruitmentPdfError(url);
+      if (error) throw new Error(error);
+      const update = mode === 'create' ? setRecruitmentPdf : setEditRecruitmentPdf;
+      update({ url, name: file.name.slice(0, 255) });
+    } catch (error) {
+      setRecruitmentPdfErrors((current) => ({ ...current, [mode]: error instanceof Error ? error.message : 'Lecture du PDF impossible.' }));
+    } finally {
+      setRecruitmentPdfReading(false);
+    }
+  };
+
+  const openRecruitmentPdf = (offer: RecruitmentOffer) => {
+    try {
+      if (!offer.pdfUrl || getRecruitmentPdfError(offer.pdfUrl)) throw new Error('PDF invalide');
+      const data = atob(offer.pdfUrl.slice(offer.pdfUrl.indexOf(',') + 1));
+      const bytes = Uint8Array.from(data, (character) => character.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      window.open(url, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      alert("Impossible d'ouvrir ce PDF pour le moment.");
+    }
+  };
+
+  const renderRecruitmentPdfField = (mode: 'create' | 'edit') => {
+    const pdf = mode === 'create' ? recruitmentPdf : editRecruitmentPdf;
+    const update = mode === 'create' ? setRecruitmentPdf : setEditRecruitmentPdf;
+    return (
+      <div>
+        <label className="block">
+          <span className="text-sm font-semibold text-slate-700">Document PDF (facultatif, 8 Mo maximum)</span>
+          <input
+            type="file"
+            accept=".pdf,application/pdf"
+            disabled={recruitmentPdfReading}
+            onChange={(event) => { void handleRecruitmentPdfUpload(event, mode); }}
+            className="mt-2 block w-full text-sm text-slate-700"
+          />
+        </label>
+        {pdf.url && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span className="min-w-0 break-words text-sm text-slate-700"><i className="fas fa-file-pdf mr-2"></i>{pdf.name}</span>
+            <button
+              type="button"
+              disabled={recruitmentPdfReading}
+              onClick={() => {
+                update({ url: '', name: '' });
+                setRecruitmentPdfErrors((current) => ({ ...current, [mode]: '' }));
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+            >
+              <i className="fas fa-trash"></i>
+              Retirer le PDF
+            </button>
+          </div>
+        )}
+        <div aria-live="polite">
+          {recruitmentPdfReading && <p className="mt-2 text-sm text-slate-500">Lecture du PDF en cours...</p>}
+          {recruitmentPdfErrors[mode] && <p role="alert" className="mt-2 text-sm text-rose-600">{recruitmentPdfErrors[mode]}</p>}
+        </div>
+      </div>
+    );
+  };
+
   const resetRecruitmentForm = () => {
     setRecruitmentTitle('');
     setRecruitmentOpportunityType('STAGE_REMUNERE');
@@ -2043,11 +2123,14 @@ const App: React.FC = () => {
     setRecruitmentDescription('');
     setRecruitmentApplyBy('');
     setRecruitmentApplyUrl('');
+    setRecruitmentPdf({ url: '', name: '' });
+    setRecruitmentPdfErrors((current) => ({ ...current, create: '' }));
     setRecruitmentLogoInputKey((current) => current + 1);
   };
 
   const addRecruitmentOffer = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (recruitmentPdfReading) return;
     try {
       const created = await createRecruitmentOffer({
         title: recruitmentTitle.trim(),
@@ -2058,6 +2141,8 @@ const App: React.FC = () => {
         hourlySalary: recruitmentHourlySalary.trim() || undefined,
         companyLogoUrl: recruitmentCompanyLogoUrl || undefined,
         companyWebsiteUrl: recruitmentCompanyWebsiteUrl.trim() || undefined,
+        pdfUrl: recruitmentPdf.url,
+        pdfName: recruitmentPdf.name,
         description: recruitmentDescription.trim(),
         applyBy: recruitmentApplyBy,
         applyUrl: recruitmentApplyUrl.trim(),
@@ -2084,6 +2169,8 @@ const App: React.FC = () => {
     setEditRecruitmentDescription(offer.description);
     setEditRecruitmentApplyBy(offer.applyBy);
     setEditRecruitmentApplyUrl(offer.applyUrl);
+    setEditRecruitmentPdf({ url: offer.pdfUrl || '', name: offer.pdfName || 'offre.pdf' });
+    setRecruitmentPdfErrors((current) => ({ ...current, edit: '' }));
   };
 
   const cancelEditRecruitmentOffer = () => {
@@ -2099,10 +2186,13 @@ const App: React.FC = () => {
     setEditRecruitmentDescription('');
     setEditRecruitmentApplyBy('');
     setEditRecruitmentApplyUrl('');
+    setEditRecruitmentPdf({ url: '', name: '' });
+    setRecruitmentPdfErrors((current) => ({ ...current, edit: '' }));
     setEditRecruitmentLogoInputKey((current) => current + 1);
   };
 
   const saveEditRecruitmentOffer = async (offer: RecruitmentOffer) => {
+    if (recruitmentPdfReading) return;
     try {
       const updated = await updateRecruitmentOffer(offer.id, {
         title: editRecruitmentTitle.trim(),
@@ -2113,6 +2203,8 @@ const App: React.FC = () => {
         hourlySalary: editRecruitmentHourlySalary.trim() || undefined,
         companyLogoUrl: editRecruitmentCompanyLogoUrl || undefined,
         companyWebsiteUrl: editRecruitmentCompanyWebsiteUrl.trim() || undefined,
+        pdfUrl: editRecruitmentPdf.url,
+        pdfName: editRecruitmentPdf.name,
         description: editRecruitmentDescription.trim(),
         applyBy: editRecruitmentApplyBy,
         applyUrl: editRecruitmentApplyUrl.trim(),
@@ -5287,6 +5379,8 @@ const App: React.FC = () => {
                             )}
                           </label>
 
+                          {renderRecruitmentPdfField('create')}
+
                           <div className="rounded-2xl border border-slate-200 p-4">
                             <p className="text-sm font-semibold text-slate-700">Expérience nécessaire des candidat(e)s</p>
                             <div className="mt-3 space-y-3">
@@ -5317,7 +5411,8 @@ const App: React.FC = () => {
 
                           <button
                             type="submit"
-                            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-white font-bold hover:bg-indigo-700 transition-colors"
+                            disabled={recruitmentPdfReading}
+                            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-white font-bold hover:bg-indigo-700 transition-colors disabled:opacity-50"
                           >
                             <i className="fas fa-plus"></i>
                             Publier l&apos;offre
@@ -5493,6 +5588,8 @@ const App: React.FC = () => {
                               )}
                             </label>
 
+                            {renderRecruitmentPdfField('edit')}
+
                             <div className="rounded-2xl border border-slate-200 p-4">
                               <p className="text-sm font-semibold text-slate-700">Expérience nécessaire des candidat(e)s</p>
                               <div className="mt-3 space-y-3">
@@ -5524,13 +5621,15 @@ const App: React.FC = () => {
                             <div className="flex flex-wrap items-center gap-3">
                               <button
                                 type="submit"
-                                className="rounded-xl bg-indigo-600 px-4 py-2 text-white text-sm font-bold hover:bg-indigo-700"
+                                disabled={recruitmentPdfReading}
+                                className="rounded-xl bg-indigo-600 px-4 py-2 text-white text-sm font-bold hover:bg-indigo-700 disabled:opacity-50"
                               >
                                 Enregistrer
                               </button>
                               <button
                                 type="button"
                                 onClick={cancelEditRecruitmentOffer}
+                                disabled={recruitmentPdfReading}
                                 className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100"
                               >
                                 Annuler
@@ -5605,6 +5704,7 @@ const App: React.FC = () => {
                                   <button
                                     type="button"
                                     onClick={() => startEditRecruitmentOffer(offer)}
+                                    disabled={recruitmentPdfReading}
                                     className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-slate-700 font-bold hover:bg-slate-100 transition-colors"
                                   >
                                     <i className="fas fa-pen"></i>
@@ -5642,6 +5742,17 @@ const App: React.FC = () => {
                             )}
 
                             <div className="mt-6 flex flex-wrap items-center gap-3">
+                              {offer.pdfUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => openRecruitmentPdf(offer)}
+                                  title={offer.pdfName || 'Document PDF'}
+                                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-slate-700 font-bold hover:bg-slate-100 transition-colors"
+                                >
+                                  <i className="fas fa-file-pdf"></i>
+                                  Consulter le PDF
+                                </button>
+                              )}
                               {offer.companyWebsiteUrl && (
                                 <a
                                   href={offer.companyWebsiteUrl}
