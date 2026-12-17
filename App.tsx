@@ -6257,6 +6257,9 @@ const App: React.FC = () => {
                         <p className="mt-4 text-slate-700 text-lg">
                           Un prompt, souvent appelé requête en français, est le message que vous adressez à un assistant IA pour lui demander de réaliser une tâche. Il précise ce que vous attendez, le contexte et les consignes à suivre. Une requête claire et précise aide l&apos;assistant IA à produire une réponse adaptée à vos besoins.
                         </p>
+                        <p className="mt-4 text-slate-700 text-lg">
+                          <strong>Dans ChatGPT, utilisez le mode Instant.</strong> Ouvrez une nouvelle conversation, gardez le niveau de raisonnement sur Instant et collez le prompt. Si le réglage « Higher Intelligence » est disponible, désactivez-le dans les paramètres généraux pour éviter le passage automatique à un niveau supérieur. Si ChatGPT propose de lancer une action avec les outils de Work, poursuivez dans la conversation ordinaire.
+                        </p>
                         <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900 text-lg">
                           <p className="font-bold">Confidentialité de vos informations</p>
                           <p className="mt-2">
